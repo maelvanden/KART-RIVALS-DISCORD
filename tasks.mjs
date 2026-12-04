@@ -30,15 +30,23 @@ export function taskPayload(task,guild,channel){
     footer:{text:'Tâche #'+task.id+' • Équipe Kart Rivals'},timestamp:task.updated}],
     components:[row(button('kr-task:claim:'+task.id,'🙋 Prendre la tâche'),button('kr-task:todo:'+task.id,'À faire'),button('kr-task:doing:'+task.id,'En cours',1),button('kr-task:review:'+task.id,'À vérifier'),button('kr-task:done:'+task.id,'Terminer',3))]};
 }
+export function taskDetailPayload(task,guild,channel){
+  const body=taskPayload(task,guild,channel);
+  for(const row of body.components)for(const component of row.components)component.custom_id=component.custom_id.replace('kr-task:','kr-task:detail:');
+  return body;
+}
+const openMenu=tasks=>row({type:3,custom_id:'kr-task:open',placeholder:'Ouvrir une tâche…',min_values:1,max_values:1,
+  options:tasks.map(t=>({label:('#'+t.id+' · '+t.title).slice(0,100),value:String(t.id)}))});
 export function boardPayload(store,guild,channel){
   const counts=Object.fromEntries(store.counts(guild).map(r=>[r.status,r.total]));
+  const recent=Object.keys(statuses).flatMap(status=>store.list(guild,status).slice(0,5));
   return {allowed_mentions:{parse:[]},embeds:[{color:0xdfff00,author:{name:'KART RIVALS • STAFF'},title:'🏁 Le tableau de l’équipe',
     description:'Un espace privé pour organiser les prochaines évolutions.\nCrée une tâche, prends-la en charge puis fais avancer son statut.',
     fields:Object.entries(statuses).map(([status,name])=>({name:name+' · '+(counts[status]||0),value:store.list(guild,status).slice(0,5).map(t=>
-      (t.message?'[#'+t.id+'](https://discord.com/channels/'+guild+'/'+channel+'/'+t.message+')':'#'+t.id)+' '+clean(t.title.slice(0,35))).join('\n')||'Aucune tâche'})),
+      '**#'+t.id+'** '+clean(t.title.slice(0,35))).join('\n')||'Aucune tâche'})),
     footer:{text:'5 dernières tâches par colonne • Utilise les boutons pour parcourir la liste'}}],
     components:[row(button('kr-task:create','＋ Créer une tâche',1),button('kr-task:refresh','Actualiser')),
-      row(...Object.entries(statuses).map(([s,name])=>button('kr-task:list:'+s+':0',name)))]};
+      row(...Object.entries(statuses).map(([s,name])=>button('kr-task:list:'+s+':0',name))),...(recent.length?[openMenu(recent)]:[])]};
 }
 export function parseTaskForm(components){
   const values=Object.fromEntries((components||[]).flatMap(r=>r.components||[r.component]).filter(Boolean).map(c=>[c.custom_id,c.value?.trim()||'']));
@@ -139,14 +147,24 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
       const list=/^kr-task:list:(todo|doing|review|done):(\d{1,6})$/.exec(custom);
       if(i.type===3&&list){
         const page=Number(list[2]),tasks=s.list(i.guild_id,list[1],page*10);
-        return {embeds:[{color:0xdfff00,title:statuses[list[1]]+' · page '+(page+1),description:tasks.map(t=>'**#'+t.id+'** '+clean(t.title)+'\n'+(t.message?'[Ouvrir](https://discord.com/channels/'+i.guild_id+'/'+board.channel+'/'+t.message+')':'/tache voir numero:'+t.id)).join('\n\n')||'Aucune tâche sur cette page.'}],components:[row(...(page?[button('kr-task:list:'+list[1]+':'+(page-1),'Précédent')]:[]),...(tasks.length===10?[button('kr-task:list:'+list[1]+':'+(page+1),'Suivant')]:[]),button('kr-task:create','Créer',1))]};
+        return {embeds:[{color:0xdfff00,title:statuses[list[1]]+' · page '+(page+1),description:tasks.map(t=>'**#'+t.id+'** '+clean(t.title)).join('\n\n')||'Aucune tâche sur cette page.'}],components:[...(tasks.length?[openMenu(tasks)]:[]),row(...(page?[button('kr-task:list:'+list[1]+':'+(page-1),'Précédent')]:[]),...(tasks.length===10?[button('kr-task:list:'+list[1]+':'+(page+1),'Suivant')]:[]),button('kr-task:create','Créer',1))]};
       }
-      const action=/^kr-task:(claim|todo|doing|review|done):(\d+)$/.exec(custom);
+      if(i.type===3&&custom==='kr-task:open'){
+        const selected=i.data.values;
+        if(!Array.isArray(selected)||selected.length!==1||!/^\d+$/.test(selected[0]))return 'Choisis une tâche dans le menu.';
+        const number=Number(selected[0]);
+        if(!Number.isSafeInteger(number))return 'Numéro de tâche invalide.';
+        const task=s.get(i.guild_id,number);if(!task)return 'Tâche introuvable.';
+        return taskDetailPayload(task,i.guild_id,board.channel);
+      }
+      const detailed=custom.startsWith('kr-task:detail:');
+      const action=/^kr-task:(claim|todo|doing|review|done):(\d+)$/.exec(detailed?custom.replace('kr-task:detail:','kr-task:'):custom);
       const number=action?Number(action[2]):options.find(o=>o.name==='numero')?.value;
       if(!Number.isSafeInteger(number)||number<1)return 'Numéro de tâche invalide.';
       let task=s.get(i.guild_id,number);if(!task)return 'Tâche introuvable.';
       if(action&&i.type===3){
-        if(i.message?.id!==task.message)return 'Ce bouton n’appartient pas à la tâche enregistrée.';
+        const privateBotCard=detailed&&i.message?.author?.id===env.DISCORD_APPLICATION_ID&&(Number(i.message?.flags||0)&64)!==0;
+        if(detailed?!privateBotCard:i.message?.id!==task.message)return 'Ce bouton n’appartient pas à la tâche enregistrée.';
         try{task=s.change(i.guild_id,number,i.member.user.id,action[1]==='claim'?'claim':'status',action[1]==='claim'?null:action[1],i.id);}catch(e){return e.message;}
       }else if(command&&name==='assigner'){
         const member=options.find(o=>o.name==='membre')?.value;
@@ -157,7 +175,8 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
         if(target.user.bot||(!target.roles.includes(board.role)&&!isAdmin))return 'Le responsable doit appartenir au staff.';
         task=s.change(i.guild_id,number,i.member.user.id,'owner',member,i.id);
       }else if(!(command&&name==='voir'))return 'Action inconnue.';
-      return publish(api,s,i,board,task);
+      await publish(api,s,i,board,task);
+      return taskDetailPayload(s.get(i.guild_id,number),i.guild_id,board.channel);
     });
   };
 }

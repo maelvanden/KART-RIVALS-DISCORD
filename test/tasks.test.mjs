@@ -105,3 +105,30 @@ test('claim and status buttons persist changes and refresh the saved card',async
  }
  }finally{s.close();}
 });
+test('opening a task reads saved details without relying on a Discord message link',async()=>{
+ const s=setup();const task=s.create(guild,actor,values,'open');s.published(guild,task.id,'555555555555555555','666666666666666666');
+ const m=mockAPI(),route=createTaskRouter({env,store:s,rest:m.api});try{
+ const result=route(input({type:3,data:{custom_id:'kr-task:open',values:[String(task.id)]}}));assert.equal((await result.json()).data.flags,64);
+ const body=await m.done;assert.match(body.embeds[0].title,/#1/);assert.equal(body.embeds[0].description,values.description);
+ assert.equal(body.components[0].components[0].custom_id,'kr-task:detail:claim:1');
+ assert.equal(m.calls.filter(([method])=>method==='POST').length,0);
+ }finally{s.close();}
+});
+test('list and board expose a working selection menu instead of jump links',async()=>{
+ const s=setup();s.create(guild,actor,values,'list');const m=mockAPI(),route=createTaskRouter({env,store:s,rest:m.api});try{
+ route(input({type:3,data:{custom_id:'kr-task:list:todo:0'}}));const body=await m.done;
+ assert.doesNotMatch(body.embeds[0].description,/https:|\[Ouvrir\]/);
+ assert.equal(body.components[0].components[0].custom_id,'kr-task:open');assert.equal(body.components[0].components[0].options[0].value,'1');
+ const board=boardPayload(s,guild,channel);assert.ok(board.components.some(r=>r.components[0].custom_id==='kr-task:open'));
+ }finally{s.close();}
+});
+test('detail actions require a private bot card and still update the original saved task',async()=>{
+ for(const valid of [false,true]){
+ const s=setup();const task=s.create(guild,actor,values,'detail');s.published(guild,task.id,'555555555555555555','666666666666666666');
+ const m=mockAPI(),route=createTaskRouter({env,store:s,rest:m.api});try{
+ route(input({type:3,message:{id:'777777777777777777',author:{id:valid?bot:actor},flags:64},data:{custom_id:'kr-task:detail:doing:1'}}));const body=await m.done;
+ assert.equal(s.get(guild,task.id).status,valid?'doing':'todo');
+ if(valid){assert.equal(body.embeds[0].fields[0].value,'🔨 En cours');assert.ok(m.calls.some(([method,path])=>method==='PATCH'&&path.endsWith('/messages/555555555555555555')));}else assert.match(body.content,/bouton/);
+ }finally{s.close();}
+ }
+});
