@@ -152,3 +152,20 @@ Sur FadeHost : mettre à jour le code avec **Settings → Edit build & start →
 Pour sauvegarder la base sur le même disque de manière cohérente, utiliser l’API `backup` de `node:sqlite` ou arrêter le bot avant de copier le fichier et ses éventuels fichiers WAL. Garder une copie hors de l’hébergement avant une migration. Les scores ne sont pas stockés dans Supabase et ne sont pas synchronisés avec les comptes Kart Rivals.
 
 Vérification : `node --test test/*.test.mjs` (XP, limites, conservation sur disque, éligibilité vocale, reconnexion, filtrage, upload Discord et rendu PNG).
+
+
+## Suivi des tâches privé du staff
+
+Un administrateur lance `/taches installer staff:@rôle` : le bot crée un nouveau salon `suivi-staff`, masqué à @everyone, accessible au rôle choisi, au bot et aux administrateurs. L’installation est unique par serveur et ne modifie aucun salon existant. Ne pas choisir un rôle distribué à toute la communauté. Le bot a besoin de Gérer les salons, Voir le salon, Envoyer des messages, Intégrer des liens, Créer des fils publics et Envoyer des messages dans les fils.
+
+Dans ce salon :
+- Bouton **Créer une tâche** ou `/tache creer` : titre, description, priorité (basse/normale/haute), échéance facultative au format AAAA-MM-JJ.
+- **Prendre la tâche** : s’attribuer une tâche libre. `/tache assigner numero:12 membre:@staff` permet de la réattribuer à un membre du staff.
+- Boutons **À faire → En cours → À vérifier → Terminer** : modifier le statut, avec historique conservé dans la base.
+- Un fil par tâche pour les échanges/captures, héritant du salon privé. Si sa création échoue, la tâche reste enregistrée et le bot explique la permission à vérifier.
+- `/taches tableau` ou **Actualiser** : panneau permanent avec les cinq dernières tâches par statut et boutons pour parcourir les listes de dix.
+- `/tache voir numero:12` retrouve une tâche enregistrée et republie sa carte si elle n’a pas encore été envoyée.
+
+Toutes les commandes et interactions contrôlent le serveur, le rôle staff et le salon. Avant chaque opération asynchrone, le bot vérifie que le salon n’a pas été rendu public ou partagé avec un autre rôle. Les réponses aux commandes restent privées ; les cartes sont publiées uniquement dans le salon staff. Les membres ordinaires ne peuvent ni consulter ni modifier les tâches même s’ils voient les noms des commandes. Les administrateurs du serveur conservent l’accès inhérent à Discord.
+
+Les tâches, identifiants Discord et historique sont enregistrés dans `tasks.sqlite`, à côté du fichier configuré par `RANK_DB_PATH`, donc `/data/rank/tasks.sqlite` sur l’installation FadeHost actuelle. `TASK_DB_PATH` peut définir un autre chemin persistant. Aucune connexion Trello n’est active ; les champs structurés et identifiants stables permettront d’ajouter une synchronisation plus tard. Les échéances sont informatives, sans notification programmée. Une seule instance du bot doit gérer le tableau.
