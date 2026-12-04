@@ -3,6 +3,7 @@ const pilot = (name) => ({ name, description: 'Recherche un pseudo Kart Rivals (
 const page = { name: 'page', description: 'Page de résultats (10 par page)', type: 4, min_value: 1, max_value: 10000 };
 const ownPilot = { ...pilot('pilote'), required: false };
 export const commands = [
+  { name: 'rank', description: 'Ta carte de niveau et ta progression sur le Discord Kart Rivals', options: [{ name: 'membre', description: 'Voir le niveau d’un autre membre du serveur', type: 6, required: false }] },
   { name: 'lier', description: 'Lier ton compte avec le code généré dans Kart Rivals', options: [{ name: 'code', description: 'Code privé depuis Modifier ma licence → Mon compte Discord', type: 3, required: true, min_length: 32, max_length: 80 }] },
   { name: 'delier', description: 'Dissocier ton compte Discord de Kart Rivals', options: [] },
   { name: 'tickets', description: 'Publier le panneau dans le salon d’assistance Kart Rivals', default_member_permissions: '8', options: [

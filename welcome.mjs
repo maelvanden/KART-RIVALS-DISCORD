@@ -1,3 +1,4 @@
+import { attachRankActivity } from './rank-activity.mjs';
 import { renderWelcomeBanner } from './welcome-banner.mjs';
 import { createHash } from 'node:crypto';
 import { Client, Events, GatewayIntentBits, Routes } from 'discord.js';
@@ -74,8 +75,9 @@ export function startWelcome(env = process.env, log = console) {
     log.warn('Bienvenue inactive : vérifie DISCORD_BOT_TOKEN, DISCORD_GUILD_ID et DISCORD_WELCOME_CHANNEL_ID.');
     return null;
   }
-  // Gateway is used only for arrivals; slash commands remain served through HTTP.
-  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+  // One Gateway connection for welcomes and activity; commands remain served through HTTP.
+  const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates] });
+  attachRankActivity(client, { guildId, env, log });
   client.on(Events.GuildMemberAdd, createWelcomeHandler({ guildId, channelId, log,
     send: (id, body, files) => client.rest.post(Routes.channelMessages(id), { body, files }),
   }));

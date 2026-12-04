@@ -132,3 +132,23 @@ Dans l’application, ouvrir **Modifier ma licence → Mon compte Discord**, gé
 Après liaison, `/profil`, `/mesrecords [page]` et `/rival circuit` utilisent automatiquement le profil lié. L’option facultative `pilote` permet toujours de consulter un autre pilote public. Les commandes de statistiques restent dans le salon de test configuré ; `/lier` et `/delier` fonctionnent dans les salons du serveur. Les profils privés, bannis ou démo ne deviennent pas publics grâce à la liaison.
 
 `/delier` dissocie le compte ; cette action est aussi disponible dans l’application. Une seule association par compte Discord et par pilote. Pour changer de compte, dissocier d’abord l’ancien. La liaison est enregistrée dans Supabase, pas dans la mémoire du bot. Déployer la migration et l’Edge Function `discord-data`, mettre à jour l’application puis redéployer le bot. Aucune nouvelle variable d’environnement n’est nécessaire.
+
+## Niveaux d’activité Discord — `/rank [membre]`
+
+Une carte PNG aux couleurs Kart Rivals montre l’avatar Discord, le niveau, la position dans le serveur, l’XP et la progression. `/rank` fonctionne dans tous les salons du serveur configuré ; l’option `membre` est facultative. Ce classement mesure l’activité Discord, indépendamment de l’Elo de l’application. Les ex æquo partagent une position. Les membres sans XP ne sont pas classés.
+
+- Messages : 15 XP maximum par minute et par membre, tous salons confondus, plafond 900 XP par jour UTC. Bots, webhooks, messages système et salons `ticket-` exclus. Aucun contenu de message n’est lu ni enregistré ; les messages très courts comptent également, dans la limite du cooldown.
+- Vocal : 5 XP par minute complète éligible, plafond 600 XP par jour UTC. Deux humains non muets et non assourdis au minimum dans le même salon. Pas de points dans le salon AFK, pour les bots ou les membres supprimés d’une scène. Le bot vérifie la présence, pas le son des conversations. Il ne rejoint pas les vocaux et n’enregistre aucun audio.
+- Aucun rattrapage des anciennes conversations, des minutes inéligibles ou des périodes hors ligne. Les messages récompensés et minutes vocales affichés sont ceux crédités avant le plafond.
+- Courbe : le niveau L commence à `50 × L² + 100 × L` XP. Niveau 1 : 150 XP, niveau 2 : 400 XP. Cooldown de 10 secondes par demandeur pour les images `/rank`.
+- `RANK_IGNORED_CHANNEL_IDS` accepte des identifiants de salons ou catégories séparés par des virgules pour exclure d’autres espaces du gain d’XP.
+
+### Conservation des points et activation
+
+Les points et les cooldowns sont enregistrés immédiatement dans SQLite (Node 24 minimum), sans nouveau service payant ni paquet. Le fichier par défaut est `~/.kart-rivals/rank.sqlite`, **hors du dossier de code**. L’hébergeur doit conserver ce chemin entre les déploiements et redémarrages. Si le système de fichiers de l’hébergement est éphémère, configurer `RANK_DB_PATH` sur un volume persistant (par exemple `/data/kart-rivals/rank.sqlite`) **avant l’activation**, sinon les scores seront perdus quand le volume est remplacé. Ne jamais placer le fichier dans le dépôt Git. Une seule instance du bot doit suivre l’activité.
+
+Sur FadeHost : mettre à jour le code avec **Settings → Edit build & start → Save & redeploy**. Le démarrage enregistre automatiquement `/rank` et ouvre la connexion Gateway commune à l’accueil et au suivi. `GuildMessages` et `GuildVoiceStates` sont inclus dans le code ; aucun nouvel intent privilégié ni accès au contenu des messages n’est requis. Conserver **Server Members Intent** pour l’accueil existant. Vérifier les permissions Voir les salons, Envoyer des messages et Joindre des fichiers dans le salon où `/rank` est utilisé.
+
+Pour sauvegarder la base sur le même disque de manière cohérente, utiliser l’API `backup` de `node:sqlite` ou arrêter le bot avant de copier le fichier et ses éventuels fichiers WAL. Garder une copie hors de l’hébergement avant une migration. Les scores ne sont pas stockés dans Supabase et ne sont pas synchronisés avec les comptes Kart Rivals.
+
+Vérification : `node --test test/*.test.mjs` (XP, limites, conservation sur disque, éligibilité vocale, reconnexion, filtrage, upload Discord et rendu PNG).
