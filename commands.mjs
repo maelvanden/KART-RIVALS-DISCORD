@@ -3,12 +3,29 @@ const pilot = (name) => ({ name, description: 'Recherche un pseudo Kart Rivals (
 const page = { name: 'page', description: 'Page de résultats (10 par page)', type: 4, min_value: 1, max_value: 10000 };
 const ownPilot = { ...pilot('pilote'), required: false };
 export const commands = [
+  { name:'communaute',description:'Installer les fonctions communautaires Kart Rivals',default_member_permissions:'8',options:[{type:1,name:'installer',description:'Créer les salons sorties, suggestions et défi'}] },
+  { name:'sortie',description:'Organiser une sortie karting entre membres',options:[
+    {type:1,name:'creer',description:'Proposer une sortie avec son lieu et sa date'},
+    {type:1,name:'liste',description:'Voir les dernières sorties'},
+    {type:1,name:'annuler',description:'Annuler ta sortie (ou celle d’un membre pour le staff)',options:[{type:4,name:'numero',description:'Numéro de la sortie',required:true,min_value:1}]}] },
+  { name:'suggestion',description:'Proposer une idée pour Kart Rivals et la soumettre aux votes',options:[] },
+  { name:'defi',description:'Le défi karting de la semaine',options:[
+    {type:1,name:'voir',description:'Afficher le classement du défi actuel'},
+    {type:1,name:'lancer',description:'Staff : lancer un défi de sept jours',options:[{...circuit},{type:3,name:'objectif',description:'Chrono cible facultatif, par exemple 0:34.455',max_length:10}]}] },
+  { name:'alerterecord',description:'Être averti en privé quand ta position recule sur un circuit',options:[
+    {type:1,name:'activer',description:'Suivre un circuit avec ton compte lié',options:[{...circuit}]},
+    {type:1,name:'desactiver',description:'Arrêter un suivi (tous si aucun circuit)',options:[{...circuit,required:false}]},
+    {type:1,name:'liste',description:'Voir tes circuits suivis'}] },
+  { name:'bilan',description:'Staff : aperçu du bilan hebdomadaire du serveur',options:[] },
+
   { name: 'taches', description: 'Tableau de suivi privé de l’équipe Kart Rivals', options: [
     { name: 'installer', description: 'Administrateur : créer le salon privé du staff', type: 1, options: [{name:'staff',description:'Rôle réservé au staff',type:8,required:true}] },
     { name: 'tableau', description: 'Afficher et actualiser le tableau des tâches', type: 1 },
   ] },
   { name: 'tache', description: 'Créer et gérer les tâches du staff', options: [
     { name: 'creer', description: 'Créer une tâche avec un formulaire', type: 1 },
+    { name:'modifier',description:'Modifier les détails d’une tâche',type:1,options:[{name:'numero',description:'Numéro de la tâche',type:4,required:true,min_value:1}] },
+    { name:'historique',description:'Voir les dernières modifications d’une tâche',type:1,options:[{name:'numero',description:'Numéro de la tâche',type:4,required:true,min_value:1}] },
     { name: 'voir', description: 'Retrouver ou republier une tâche', type: 1, options: [{name:'numero',description:'Numéro de la tâche',type:4,required:true,min_value:1}] },
     { name: 'assigner', description: 'Attribuer une tâche à un membre du staff', type: 1, options: [{name:'numero',description:'Numéro de la tâche',type:4,required:true,min_value:1},{name:'membre',description:'Responsable dans le staff',type:6,required:true}] },
   ] },

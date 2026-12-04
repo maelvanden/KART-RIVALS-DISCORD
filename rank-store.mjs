@@ -53,6 +53,7 @@ export function createRankStore(path = defaultRankPath()) {
       const row = get.get(guild,user) || { xp:0,messages:0,voice:0 };
       return { ...row, ...progress(row.xp), position: row.xp ? position.get(guild,row.xp).position : null };
     },
+    totals(guild) { return db.prepare('SELECT COUNT(*) AS members,COALESCE(SUM(messages),0) AS messages,COALESCE(SUM(voice),0) AS voice,COALESCE(SUM(xp),0) AS xp FROM ranks WHERE guild=?').get(guild); },
     close() { db.close(); },
   };
 }
