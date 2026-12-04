@@ -15,7 +15,8 @@ test('429 on profil retries that command then registers the remaining commands',
     if (c.name === 'profil') assert.equal(c.options[0].required, false);
     return Response.json({});
   }, async (ms) => waits.push(ms));
-  assert.deepEqual(calls, [...commands.slice(0, 6).map(c => c.name), ...commands.slice(5).map(c => c.name)]);
+  const index = commands.findIndex(c => c.name === 'profil');
+  assert.deepEqual(calls, [...commands.slice(0, index + 1).map(c => c.name), ...commands.slice(index).map(c => c.name)]);
   assert.deepEqual(waits, [1750]);
 });
 test('honours header-only limits and exhausted buckets', async () => {

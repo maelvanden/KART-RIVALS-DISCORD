@@ -1,3 +1,4 @@
+import { routeRank } from './rank-command.mjs';
 import { routeTicket } from './tickets.mjs';
 type Interaction = {
   type: number;
@@ -178,6 +179,7 @@ async function commandEmbed(interaction: Interaction): Promise<Embed> {
       { name: '⏱️ Chronos', value: '**/records circuit** — Top 10 du circuit.\n**/mesrecords pilote [page]** — Tous les records personnels.\n**/dernierschronos** — Les 10 derniers chronos validés publics.' },
       { name: '⚔️ Pilotes', value: '**/profil pilote** — Statistiques et meilleurs résultats.\n**/classement** — Top 10 Elo.\n**/comparaison pilote1 pilote2 circuit** — Duel de chronos.\n**/rival pilote circuit** — Prochain temps à battre.' },
       { name: '🗺️ Circuits', value: '**/circuit circuit** — Fiche et record du circuit.\n**/circuits ville [page]** — Recherche par ville.' },
+      { name: '🏁 Activité Discord', value: '**/rank [membre]** — Niveau, XP et position sur le serveur. Messages : 15 XP/min maximum. Vocal : 5 XP/min à deux personnes non muettes minimum.' },
       { name: '🔗 Ton compte', value: '**/lier code** — Lier ton compte avec un code de l’application.\n**/delier** — Dissocier ton compte. Une fois lié, le pilote est facultatif pour /profil, /mesrecords et /rival.' },
       { name: '🎫 Assistance', value: '**/tickets staff** — Installer le panneau (administrateurs).\n**/fermer-ticket** — Fermer ton ticket ou celui du staff. Utilise les boutons du panneau pour ouvrir une demande privée.' },
       { name: '💡 Mode d’emploi', value: 'Les pilotes sont recherchés par pseudo Kart Rivals. Sélectionne les suggestions. Pour les listes, ajoute **page:2**, puis 3… Les réponses sont visibles uniquement par toi dans le salon de test.' },
@@ -404,6 +406,8 @@ export async function handleInteraction(request: Request) {
     return new Response(null, { status: 400 });
   }
   if (interaction.type === 1) return Response.json({ type: 1 });
+  const rankResponse = routeRank(interaction);
+  if (rankResponse) return rankResponse;
   const ticketResponse = routeTicket(interaction);
   if (ticketResponse) return ticketResponse;
   if (!interaction.data || !Object.hasOwn(requiredOptions, interaction.data.name) || ![2, 4].includes(interaction.type)) {
