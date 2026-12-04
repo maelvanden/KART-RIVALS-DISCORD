@@ -1,3 +1,4 @@
+import { communityScheduler } from './community-runtime.mjs';
 import { createServer } from 'node:http';
 import { registerCommands } from './commands.mjs';
 import { startWelcome } from './welcome.mjs';
@@ -49,5 +50,6 @@ if (process.env.DISCORD_BOT_TOKEN) {
 }
 
 const welcomeClient = startWelcome();
-process.once('SIGTERM', () => { welcomeClient?.destroy(); process.exit(0); });
-process.once('SIGINT', () => { welcomeClient?.destroy(); process.exit(0); });
+const stopCommunity = communityScheduler.start();
+process.once('SIGTERM', () => { stopCommunity(); welcomeClient?.destroy(); process.exit(0); });
+process.once('SIGINT', () => { stopCommunity(); welcomeClient?.destroy(); process.exit(0); });

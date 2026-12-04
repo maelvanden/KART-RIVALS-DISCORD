@@ -1,3 +1,4 @@
+import { communityStore } from './community-store.mjs';
 import { attachRankActivity } from './rank-activity.mjs';
 import { renderWelcomeBanner } from './welcome-banner.mjs';
 import { createHash } from 'node:crypto';
@@ -78,6 +79,10 @@ export function startWelcome(env = process.env, log = console) {
   // One Gateway connection for welcomes and activity; commands remain served through HTTP.
   const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates] });
   attachRankActivity(client, { guildId, env, log });
+  client.on(Events.GuildMemberAdd, member => {
+    if (member.guild.id !== guildId || member.user.bot) return;
+    try { communityStore().arrival(guildId,member.id,member.joinedTimestamp||Date.now()); } catch { log.warn('Statistiques communautaires indisponibles.'); }
+  });
   client.on(Events.GuildMemberAdd, createWelcomeHandler({ guildId, channelId, log,
     send: (id, body, files) => client.rest.post(Routes.channelMessages(id), { body, files }),
   }));

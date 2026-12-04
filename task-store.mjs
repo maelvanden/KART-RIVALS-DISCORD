@@ -36,13 +36,18 @@ export function createTaskStore(path = taskPath()) {
           if(action==='status'){
             if(!['todo','doing','review','done'].includes(value))throw new Error('Statut invalide.');
             db.prepare('UPDATE tasks SET status=?,updated=? WHERE guild=? AND id=?').run(value,now,guild,id);
+          } else if(action==='edit'){
+            db.prepare('UPDATE tasks SET title=?,description=?,priority=?,due=?,updated=? WHERE guild=? AND id=?').run(value.title,value.description,value.priority,value.due||null,now,guild,id);
           } else if(['claim','owner'].includes(action)) db.prepare('UPDATE tasks SET owner=?,updated=? WHERE guild=? AND id=?').run(action==='claim'?actor:value,now,guild,id);
           else throw new Error('Action invalide.');
-          db.prepare('INSERT INTO task_events(guild,task,actor,action,at,request) VALUES(?,?,?,?,?,?)').run(guild,id,actor,action+':'+(value||''),now,request);
+          db.prepare('INSERT INTO task_events(guild,task,actor,action,at,request) VALUES(?,?,?,?,?,?)').run(guild,id,actor,action+':'+(action==='edit'?'détails':(value||'')),now,request);
         }
         db.exec('COMMIT');return get(guild,id);
       }catch(e){db.exec('ROLLBACK');throw e;}
     },
+    history(guild,id){return db.prepare('SELECT actor,action,at FROM task_events WHERE guild=? AND task=? ORDER BY id DESC LIMIT 15').all(guild,id);},
+    dueTasks(guild,date){return db.prepare("SELECT * FROM tasks WHERE guild=? AND status!='done' AND due IS NOT NULL AND due<=? ORDER BY due,id LIMIT 100").all(guild,date);},
+    weekly(guild,since){return {created:db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE guild=? AND created>=?').get(guild,since).n,completed:db.prepare("SELECT COUNT(DISTINCT task) AS n FROM task_events WHERE guild=? AND action='status:done' AND at>=?").get(guild,since).n};},
     close(){db.close();},
   };
 }

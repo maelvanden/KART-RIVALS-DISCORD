@@ -141,3 +141,11 @@ test('a deleted Discord task message is recreated without losing its task or own
  assert.equal(s.get(guild,task.id).message,'888888888888888888');assert.equal(s.get(guild,task.id).owner,actor);assert.equal(s.get(guild,task.id).description,values.description);assert.match(body.embeds[0].title,/#1/);
  }finally{s.close();}
 });
+test('staff can edit task details and read its history without changing ownership or status',async()=>{
+ const s=setup();const task=s.create(guild,actor,values,'editable');s.published(guild,task.id,'555555555555555555','666666666666666666');s.change(guild,task.id,actor,'claim',null,'owner');
+ const m=mockAPI(),route=createTaskRouter({env,store:s,rest:m.api});try{
+ const modal=await route(input({data:{name:'tache',options:[{name:'modifier',options:[{name:'numero',value:task.id}]}]}})).json();assert.equal(modal.type,9);assert.equal(modal.data.components[0].component.value,values.title);
+ route(input({type:5,data:{custom_id:'kr-task:update:'+task.id,components:Object.entries({...values,title:'Titre modifié'}).map(([custom_id,value])=>({type:18,component:{custom_id,value}}))}}));await m.done;
+ const saved=s.get(guild,task.id);assert.equal(saved.title,'Titre modifié');assert.equal(saved.owner,actor);assert.equal(saved.status,'todo');assert.ok(s.history(guild,task.id).some(e=>e.action==='edit:détails'));
+ }finally{s.close();}
+});

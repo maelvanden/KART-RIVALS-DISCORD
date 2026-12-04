@@ -28,7 +28,7 @@ export function taskPayload(task,guild,channel){
       {name:'Échéance',value:task.due||'Sans échéance',inline:true},
       ...(task.thread?[{name:'Discussion',value:'<#'+task.thread+'>',inline:true}]:[])],
     footer:{text:'Tâche #'+task.id+' • Équipe Kart Rivals'},timestamp:task.updated}],
-    components:[row(button('kr-task:claim:'+task.id,'🙋 Prendre la tâche'),button('kr-task:todo:'+task.id,'À faire'),button('kr-task:doing:'+task.id,'En cours',1),button('kr-task:review:'+task.id,'À vérifier'),button('kr-task:done:'+task.id,'Terminer',3))]};
+    components:[row(button('kr-task:claim:'+task.id,'🙋 Prendre la tâche'),button('kr-task:todo:'+task.id,'À faire'),button('kr-task:doing:'+task.id,'En cours',1),button('kr-task:review:'+task.id,'À vérifier'),button('kr-task:done:'+task.id,'Terminer',3)),row(button('kr-task:edit:'+task.id,'Modifier'),button('kr-task:history:'+task.id,'Historique'))]};
 }
 export function taskDetailPayload(task,guild,channel){
   const body=taskPayload(task,guild,channel);
@@ -56,11 +56,11 @@ export function parseTaskForm(components){
   if(due&&(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!Number.isFinite(Date.parse(due))||new Date(due).toISOString().slice(0,10)!==due))throw new Error('Échéance au format AAAA-MM-JJ, par exemple 2026-12-20.');
   return {title:values.title,description:values.description,priority,due};
 }
-const modal=()=>Response.json({type:9,data:{custom_id:'kr-task:submit',title:'Nouvelle tâche Kart Rivals',components:[
-  {type:18,label:'Titre',component:{type:4,custom_id:'title',style:1,required:true,max_length:100}},
-  {type:18,label:'Description',component:{type:4,custom_id:'description',style:2,required:true,max_length:2000}},
-  {type:18,label:'Priorité : basse, normale ou haute',component:{type:4,custom_id:'priority',style:1,required:false,max_length:10,placeholder:'normale'}},
-  {type:18,label:'Échéance (facultatif)',component:{type:4,custom_id:'due',style:1,required:false,max_length:10,placeholder:'AAAA-MM-JJ'}},
+const modal=(task)=>Response.json({type:9,data:{custom_id:task?'kr-task:update:'+task.id:'kr-task:submit',title:task?'Modifier la tâche #'+task.id:'Nouvelle tâche Kart Rivals',components:[
+  {type:18,label:'Titre',component:{type:4,custom_id:'title',style:1,required:true,max_length:100,...(task?{value:task.title}:{})}},
+  {type:18,label:'Description',component:{type:4,custom_id:'description',style:2,required:true,max_length:2000,...(task?{value:task.description}:{})}},
+  {type:18,label:'Priorité : basse, normale ou haute',component:{type:4,custom_id:'priority',style:1,required:false,max_length:10,placeholder:'normale',...(task?{value:task.priority}:{})}},
+  {type:18,label:'Échéance (facultatif)',component:{type:4,custom_id:'due',style:1,required:false,max_length:10,placeholder:'AAAA-MM-JJ',...(task?.due?{value:task.due}:{})}},
 ]}});
 export function createTaskRouter({env=process.env,store=taskStore,rest,log=console}={}){
   let api=rest;const locks=new Set();
@@ -138,8 +138,29 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
     if(!authorized(i,board))return reply('Cette fonctionnalité est réservée au rôle staff et aux administrateurs.');
     if(i.channel_id!==board.channel)return reply('Utilise le suivi dans son salon privé <#'+board.channel+'>.');
     if((i.type===3&&custom==='kr-task:create')||(command&&i.data.name==='tache'&&name==='creer'))return modal();
+    const edit=/^kr-task:(?:detail:)?edit:(\d+)$/.exec(custom);
+    if((i.type===3&&edit)||(command&&name==='modifier')){
+      const number=edit?Number(edit[1]):options.find(o=>o.name==='numero')?.value;
+      if(!Number.isSafeInteger(number))return reply('Numéro invalide.');
+      const task=getStore().get(i.guild_id,number);if(!task)return reply('Tâche introuvable.');
+      return modal(task);
+    }
     return defer(i,async(api,s)=>{
       await checkChannel(api,i,board);
+      const history=/^kr-task:(?:detail:)?history:(\d+)$/.exec(custom);
+      if((i.type===3&&history)||(command&&name==='historique')){
+        const number=history?Number(history[1]):options.find(o=>o.name==='numero')?.value;
+        if(!Number.isSafeInteger(number))return 'Numéro invalide.';
+        const task=s.get(i.guild_id,number);if(!task)return 'Tâche introuvable.';
+        const events=s.history(i.guild_id,number);
+        return {embeds:[{color:0xdfff00,title:'Historique · tâche #'+number,description:'Créée le '+new Date(task.created).toLocaleDateString('fr-FR')+' par <@'+task.creator+'>.\n\n'+(events.map(e=>'<t:'+Math.floor(Date.parse(e.at)/1000)+':f> · <@'+e.actor+'> · '+clean(e.action)).join('\n')||'Aucune modification enregistrée.')}],components:[]};
+      }
+      const update=/^kr-task:update:(\d+)$/.exec(custom);
+      if(i.type===5&&update){
+        let values;try{values=parseTaskForm(i.data.components);}catch(e){return e.message;}
+        const task=s.change(i.guild_id,Number(update[1]),i.member.user.id,'edit',values,i.id);
+        await publish(api,s,i,board,task);return taskDetailPayload(s.get(i.guild_id,task.id),i.guild_id,board.channel);
+      }
       if(i.type===5&&custom==='kr-task:submit'){
         let values;try{values=parseTaskForm(i.data.components);}catch(e){return e.message;}
         const task=s.create(i.guild_id,i.member.user.id,values,i.id);return publish(api,s,i,board,task);
