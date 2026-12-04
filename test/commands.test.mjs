@@ -109,7 +109,7 @@ test('registration upserts fourteen commands and preserves unrelated commands', 
     registered.push(JSON.parse(init.body));
     return Response.json({});
   });
-  assert.deepEqual(registered.map((c) => c.name), ['rank', 'lier', 'delier', 'tickets', 'fermer-ticket', 'records', 'profil', 'classement', 'circuit', 'comparaison', 'mesrecords', 'rival', 'dernierschronos', 'circuits', 'aide']);
+  assert.deepEqual(registered.map((c) => c.name), ['taches', 'tache', 'rank', 'lier', 'delier', 'tickets', 'fermer-ticket', 'records', 'profil', 'classement', 'circuit', 'comparaison', 'mesrecords', 'rival', 'dernierschronos', 'circuits', 'aide']);
   for (const c of commands) assert.ok(c.description.length <= 100);
 });
 test('new commands: pagination, rivals, recent laps and help', async () => {

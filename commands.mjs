@@ -3,6 +3,15 @@ const pilot = (name) => ({ name, description: 'Recherche un pseudo Kart Rivals (
 const page = { name: 'page', description: 'Page de résultats (10 par page)', type: 4, min_value: 1, max_value: 10000 };
 const ownPilot = { ...pilot('pilote'), required: false };
 export const commands = [
+  { name: 'taches', description: 'Tableau de suivi privé de l’équipe Kart Rivals', options: [
+    { name: 'installer', description: 'Administrateur : créer le salon privé du staff', type: 1, options: [{name:'staff',description:'Rôle réservé au staff',type:8,required:true}] },
+    { name: 'tableau', description: 'Afficher et actualiser le tableau des tâches', type: 1 },
+  ] },
+  { name: 'tache', description: 'Créer et gérer les tâches du staff', options: [
+    { name: 'creer', description: 'Créer une tâche avec un formulaire', type: 1 },
+    { name: 'voir', description: 'Retrouver ou republier une tâche', type: 1, options: [{name:'numero',description:'Numéro de la tâche',type:4,required:true,min_value:1}] },
+    { name: 'assigner', description: 'Attribuer une tâche à un membre du staff', type: 1, options: [{name:'numero',description:'Numéro de la tâche',type:4,required:true,min_value:1},{name:'membre',description:'Responsable dans le staff',type:6,required:true}] },
+  ] },
   { name: 'rank', description: 'Ta carte de niveau et ta progression sur le Discord Kart Rivals', options: [{ name: 'membre', description: 'Voir le niveau d’un autre membre du serveur', type: 6, required: false }] },
   { name: 'lier', description: 'Lier ton compte avec le code généré dans Kart Rivals', options: [{ name: 'code', description: 'Code privé depuis Modifier ma licence → Mon compte Discord', type: 3, required: true, min_length: 32, max_length: 80 }] },
   { name: 'delier', description: 'Dissocier ton compte Discord de Kart Rivals', options: [] },
