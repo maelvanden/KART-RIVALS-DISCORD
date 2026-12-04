@@ -132,3 +132,12 @@ test('detail actions require a private bot card and still update the original sa
  }finally{s.close();}
  }
 });
+test('a deleted Discord task message is recreated without losing its task or owner',async()=>{
+ const s=setup();const task=s.create(guild,actor,values,'deleted');s.published(guild,task.id,'555555555555555555','666666666666666666');s.change(guild,task.id,actor,'claim',null,'owner');
+ const m=mockAPI();const originalPatch=m.api.patch;m.api.patch=async(path,opts)=>{if(path.endsWith('/messages/555555555555555555'))throw Object.assign(new Error('Unknown Message'),{code:10008});return originalPatch(path,opts);};
+ m.api.post=async(path,opts)=>{m.calls.push(['POST',path,opts]);return {id:'888888888888888888'};};
+ const route=createTaskRouter({env,store:s,rest:m.api});try{
+ route(input({data:{name:'tache',options:[{name:'voir',options:[{name:'numero',value:task.id}]}]}}));const body=await m.done;
+ assert.equal(s.get(guild,task.id).message,'888888888888888888');assert.equal(s.get(guild,task.id).owner,actor);assert.equal(s.get(guild,task.id).description,values.description);assert.match(body.embeds[0].title,/#1/);
+ }finally{s.close();}
+});

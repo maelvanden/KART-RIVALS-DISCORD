@@ -77,8 +77,11 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
     const message=await api.post(Routes.channelMessages(board.channel),{body:payload});s.panel(guild,message.id);
   }
   async function publish(api,s,i,board,task){
-    if(task.message)await api.patch(Routes.channelMessage(board.channel,task.message),{body:taskPayload(task,i.guild_id,board.channel)});
-    else{
+    if(task.message){
+      try{await api.patch(Routes.channelMessage(board.channel,task.message),{body:taskPayload(task,i.guild_id,board.channel)});}
+      catch(error){if(error.code!==10008)throw error;task={...task,message:null};}
+    }
+    if(!task.message){
       const message=await api.post(Routes.channelMessages(board.channel),{body:{...taskPayload(task,i.guild_id,board.channel),nonce:'task-'+task.id,enforce_nonce:true}});
       s.published(i.guild_id,task.id,message.id);task=s.get(i.guild_id,task.id);
     }
