@@ -1,3 +1,4 @@
+import { createHelpRouter } from './help.mjs';
 import { routeCommunity } from './community-runtime.mjs';
 import { routeTask } from './tasks.mjs';
 import { routeRank } from './rank-command.mjs';
@@ -175,21 +176,6 @@ async function commandEmbed(interaction: Interaction): Promise<Embed> {
   }
 
   const option = (key: string) => String(interaction.data!.options?.find((o) => o.name === key)?.value ?? '');
-  if (name === 'aide') {
-    const embed = card('AIDE', '🏁 Ton paddock Kart Rivals', 'Choisis une commande et prends la piste !');
-    embed.fields = [
-      { name: '⏱️ Chronos', value: '**/records circuit** — Top 10 du circuit.\n**/mesrecords pilote [page]** — Tous les records personnels.\n**/dernierschronos** — Les 10 derniers chronos validés publics.' },
-      { name: '⚔️ Pilotes', value: '**/profil pilote** — Statistiques et meilleurs résultats.\n**/classement** — Top 10 Elo.\n**/comparaison pilote1 pilote2 circuit** — Duel de chronos.\n**/rival pilote circuit** — Prochain temps à battre.' },
-      { name: '🗺️ Circuits', value: '**/circuit circuit** — Fiche et record du circuit.\n**/circuits ville [page]** — Recherche par ville.' },
-      { name: '📋 Organisation staff', value: '**/taches installer** — Installer le salon privé (admin).\n**/taches tableau**, **/tache creer**, **/tache voir**, **/tache assigner** — Suivre les tâches du staff.' },
-      { name: '📅 Vie du serveur', value: '**/sortie creer**, **/sortie liste**, **/sortie annuler** — Sorties et inscriptions.\n**/suggestion** — Proposer une idée et voter.\n**/defi voir**, **/defi lancer** — Défi de sept jours.\n**/alerterecord** — Alertes privées sur tes positions.\n**/bilan** — Bilan staff. **/communaute installer** — Installation admin.' },
-      { name: '🏁 Activité Discord', value: '**/rank [membre]** — Niveau, XP et position sur le serveur. Messages : 15 XP/min maximum. Vocal : 5 XP/min à deux personnes non muettes minimum.' },
-      { name: '🔗 Ton compte', value: '**/lier code** — Lier ton compte avec un code de l’application.\n**/delier** — Dissocier ton compte. Une fois lié, le pilote est facultatif pour /profil, /mesrecords et /rival.' },
-      { name: '🎫 Assistance', value: '**/tickets staff** — Installer le panneau (administrateurs).\n**/fermer-ticket** — Fermer ton ticket ou celui du staff. Utilise les boutons du panneau pour ouvrir une demande privée.' },
-      { name: '💡 Mode d’emploi', value: 'Les pilotes sont recherchés par pseudo Kart Rivals. Sélectionne les suggestions. Pour les listes, ajoute **page:2**, puis 3… Les réponses sont visibles uniquement par toi dans le salon de test.' },
-    ];
-    return embed;
-  }
   if (name === 'mesrecords' || name === 'circuits') {
     const page = option('page') || '1';
     const data = await query<{ pilot?: Pilot; records?: PersonalRecord[]; tracks?: Track[]; city?: string; has_more: boolean }>(
@@ -398,6 +384,13 @@ const requiredOptions: Record<string, string[]> = {
   mesrecords: ['pilote'], rival: ['pilote', 'circuit'], dernierschronos: [], circuits: ['ville'], aide: [],
 };
 
+const routeHelp = createHelpRouter({execute: (name: string, source: Interaction) => {
+  const interaction = {...source, type: 2, data: {name, options: []}};
+  if (name === 'rank') return routeRank(interaction);
+  void completeCommand(interaction);
+  return Response.json({type: 5, data: {flags: ephemeral}});
+}});
+
 export async function handleInteraction(request: Request) {
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   const body = await request.text();
@@ -410,6 +403,8 @@ export async function handleInteraction(request: Request) {
     return new Response(null, { status: 400 });
   }
   if (interaction.type === 1) return Response.json({ type: 1 });
+  const helpResponse = routeHelp(interaction);
+  if (helpResponse) return helpResponse;
   const communityResponse = await routeCommunity(interaction);
   if (communityResponse) return communityResponse;
   const taskResponse = routeTask(interaction);

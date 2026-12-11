@@ -137,8 +137,11 @@ test('new commands: pagination, rivals, recent laps and help', async () => {
   assert.match(JSON.stringify(embed), /<t:\d+:R>/);
   embed = await run('dernierschronos', {}, { laps: [] });
   assert.match(JSON.stringify(embed), /piste est calme/);
-  embed = await run('aide', {}, new Error('must not query API'));
-  for (const command of commands) if (command.name !== 'aide') assert.ok(JSON.stringify(embed).includes('/' + command.name));
+  Object.assign(process.env,{DISCORD_APPLICATION_ID:'333333333333333333',TASK_DB_PATH:':memory:',COMMUNITY_DB_PATH:':memory:'});
+  const help = await (await send('aide', {}, {member:{user:{id:'444444444444444444'}}})).json();
+  assert.equal(help.type,4);
+  assert.equal(help.data.flags,64);
+  assert.equal(help.data.components[0].components[0].custom_id,'kr-help:category');
   global.fetch = async () => { throw new Error('should not query API'); };
   for (const page of [0, -1, 1.2, '2', 10001]) assert.equal((await (await send('mesrecords', { pilote: id, page })).json()).type, 4);
   assert.equal((await (await send('circuits', { ville: '*' })).json()).type, 4);
