@@ -1,3 +1,4 @@
+import {defaults,configure,details,place,decorate} from './workspace.mjs';
 import { randomBytes } from 'node:crypto';
 import { Routes, PermissionFlagsBits as P } from 'discord.js';
 const origin='https://kartrivals.fr';
@@ -43,6 +44,7 @@ export function createKanban({env,getApi,getStore,checkChannel,publish,locks,par
       await checkChannel(api,{guild_id:guild},board);
       const remember=m=>names.set(m.user.id,{label:m.nick||m.user.global_name||m.user.username,end:Date.now()+300000});
       remember(member);
+      const w=s.workspace(guild)||defaults();
       if(input.action==='list'){
         const tasks=s.all(guild).map(({id,title,description,status,priority,due,owner,updated,message,thread})=>
           ({id,title,description,status,priority,due,owner,updated,message,thread}));
@@ -50,14 +52,23 @@ export function createKanban({env,getApi,getStore,checkChannel,publish,locks,par
         for(const id of owners.filter(id=>!names.has(id)).slice(0,8)){
           try{remember(await api.get(Routes.guildMember(guild,id)));}catch{names.set(id,{label:'Membre · '+id.slice(-4),end:Date.now()+120000});}
         }
-        return {guild,channel:board.channel,actor,name:names.get(actor)?.label,tasks,
+        return {guild,channel:board.channel,actor,name:names.get(actor)?.label,tasks:decorate(w,tasks),
+          version:w.version,lists:w.lists,theme:w.theme,title:w.title,
           owners:Object.fromEntries(owners.map(id=>[id,names.get(id)?.label||'Membre · '+id.slice(-4)]))};
       }
-      if(!['create','edit','status','claim'].includes(input.action)||!/^web-[a-f0-9]{32}$/.test(String(input.request)))fail(400,'Demande invalide.');
+      if(!['create','edit','status','claim','configure'].includes(input.action)||!/^web-[a-f0-9]{32}$/.test(String(input.request)))fail(400,'Demande invalide.');
       if(locks.has(guild))fail(409,'Une modification est en cours. Actualise le tableau.');
       locks.add(guild);
       try{
+        if(input.version!==undefined&&input.version!==w.version)fail(409,'Le tableau a changé. Ferme et actualise avant de réessayer.');
+        if(input.action==='configure'){
+          if(input.version===undefined)fail(400,'Version manquante.');
+          configure(w,input);s.saveWorkspace(guild,w);return {ok:true};
+        }
         let task,value;
+        const lane=w.lists.find(l=>l.id===input.lane);
+        if(input.lane!==undefined&&!lane)fail(409,'Liste introuvable.');
+        const extra=input.tags!==undefined?details(input):null;
         if(input.action!=='create'){
           if(!Number.isSafeInteger(input.id)||!(task=s.get(guild,input.id)))fail(404,'Tâche introuvable.');
           if(task.updated!==input.updated)fail(409,'Cette tâche a changé sur Discord. Actualise le tableau avant de réessayer.');
@@ -70,7 +81,17 @@ export function createKanban({env,getApi,getStore,checkChannel,publish,locks,par
           value=input.status;
         }else if(task.owner&&task.owner!==actor)fail(409,'Cette tâche est déjà attribuée.');
         const request=actor+':'+input.request;
-        task=input.action==='create'?s.create(guild,actor,value,request):s.change(guild,task.id,actor,input.action,value,request);
+        if(lane&&input.action==='status'&&lane.status!==value)fail(422,'Statut incompatible.');
+        const previous=task&&decorate(w,[task])[0].lane;
+        const sync=input.action!=='status'||task.status!==value;
+        s.atomic(()=>{
+          if(sync)task=input.action==='create'?s.create(guild,actor,value,request):s.change(guild,task.id,actor,input.action,value,request);
+          if(lane&&lane.status!==task.status)task=s.change(guild,task.id,actor,'status',lane.status,request+':move');
+          if(extra)Object.assign(w.cards[task.id]??={},extra);
+          if(lane&&(previous!==lane.id||input.before!==undefined))place(w,task,lane,input.before,s.all(guild));
+          if(extra||lane)s.saveWorkspace(guild,w);
+        });
+        if(!sync)return {ok:true};
         try{await publish(api,s,{guild_id:guild},board,task);}
         catch{return {warning:'Tâche enregistrée. Affichage Discord à actualiser avec /tache voir.'};}
         return {ok:true};
@@ -90,7 +111,7 @@ export function createKanban({env,getApi,getStore,checkChannel,publish,locks,par
     const key=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'')?.[1];
     if(!key)return send(401,{error:expired});
     let size=0;const chunks=[];
-    for await(const part of req){size+=part.length;if(size>20000)return send(413,{});chunks.push(part);}
+    for await(const part of req){size+=part.length;if(size>40000)return send(413,{});chunks.push(part);}
     let input;try{input=JSON.parse(Buffer.concat(chunks).toString());}catch{return send(400,{});}
     if(!input||typeof input!=='object')return send(400,{});
     try{return send(200,await execute(key,input));}

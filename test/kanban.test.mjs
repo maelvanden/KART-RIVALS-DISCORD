@@ -21,3 +21,23 @@ test('Staff web: single-use link, shared SQLite, conflicts and role revocation',
  roles=[];await assert.rejects(run('list'),e=>e.http===403);
  await run('logout');await assert.rejects(run('list'),e=>e.http===401);s.close();
 });
+test('Shared lists, ordering, checklist, Discord updates and removal without task loss',async()=>{
+ const s=createTaskStore(':memory:');s.install('g','staff','r');
+ const web=createKanban({env:{DISCORD_GUILD_ID:'g'},getStore:()=>s,getApi:()=>({get:async()=>({user:{id:'a',username:'A'},roles:['r']})}),checkChannel:async()=>{},publish:async()=>{},locks:new Set(),parseTaskForm});
+ const {session}=await web.execute(web.issue('a').components[0].components[0].url.split('#')[1],{action:'login'});
+ const run=(action,body={})=>web.execute(session,{action,request:'web-'+crypto.randomUUID().replaceAll('-',''),...body});
+ const {lists}=await run('list'),lane='web-'+'f'.repeat(32);
+ const config={title:'Kart',theme:'lagune',version:0,lists:[...lists,{id:lane,status:'doing',name:'Android',color:'#abcdef'}]};
+ await run('configure',config);
+ await assert.rejects(run('configure',config),e=>e.http===409);
+ const card={title:'Test',description:'Détails',lane,tags:[{name:'App',color:'#abcdef'}],steps:[{name:'Relire',done:true}]};
+ await run('create',card);await run('create',{...card,title:'Deux'});
+ const t=(await run('list')).tasks[1];
+ assert.equal(t.lane,lane);assert.equal(t.status,'doing');assert.equal(t.steps[0].done,true);
+ await run('status',{id:t.id,updated:t.updated,status:t.status,lane,before:1});
+ assert.equal((await run('list')).tasks[0].id,2);
+ s.change('g',1,'a','status','done','discord');
+ assert.equal((await run('list')).tasks[1].lane,'done');
+ await run('configure',{...config,version:4,lists});
+ assert.equal((await run('list')).tasks[0].lane,'doing');s.close();
+});
