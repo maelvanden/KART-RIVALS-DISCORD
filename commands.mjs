@@ -20,6 +20,7 @@ export const commands = [
 
   { name: 'taches', description: 'Tableau de suivi privé de l’équipe Kart Rivals', options: [
     { name: 'installer', description: 'Administrateur : créer le salon privé du staff', type: 1, options: [{name:'staff',description:'Rôle réservé au staff',type:8,required:true}] },
+    { name: 'web', description: 'Ouvrir le Kanban privé sur kartrivals.fr', type: 1 },
     { name: 'tableau', description: 'Afficher et actualiser le tableau des tâches', type: 1 },
   ] },
   { name: 'tache', description: 'Créer et gérer les tâches du staff', options: [

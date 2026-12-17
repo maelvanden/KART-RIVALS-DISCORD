@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createTaskStore} from '../task-store.mjs';
+import {createKanban} from '../kanban.mjs';
+import {parseTaskForm} from '../tasks.mjs';
+test('Staff web: single-use link, shared SQLite, conflicts and role revocation', async()=>{
+ const s=createTaskStore(':memory:');s.install('guild','staff','role');
+ let roles=['role'],published=0;
+ const web=createKanban({env:{DISCORD_GUILD_ID:'guild'},getStore:()=>s,getApi:()=>({get:async url=>url.endsWith('/roles')?[]:{user:{id:'actor',username:'Pilote'},roles}}),checkChannel:async()=>{},publish:async()=>published++,locks:new Set(),parseTaskForm});
+ const key=web.issue('actor').components[0].components[0].url.split('#')[1];
+ const {session}=await web.execute(key,{action:'login'});
+ await assert.rejects(web.execute(key,{action:'login'}),e=>e.http===401);
+ const run=(action,data={})=>web.execute(session,{action,...data});
+ await run('create',{title:'Fiche',description:'Mettre à jour',request:'web-'+'a'.repeat(32)});
+ const t=(await run('list')).tasks[0];
+ assert.equal(t.id,1);assert.equal(t.request,undefined);
+ await run('status',{id:1,updated:t.updated,status:'doing',request:'web-'+'b'.repeat(32)});
+ assert.equal(s.get('guild',1).status,'doing');
+ await assert.rejects(run('edit',{id:1,updated:'old',request:'web-'+'c'.repeat(32)}),e=>e.http===409);
+ assert.equal(published,2);
+ roles=[];await assert.rejects(run('list'),e=>e.http===403);
+ await run('logout');await assert.rejects(run('list'),e=>e.http===401);s.close();
+});

@@ -1,4 +1,5 @@
 import { REST, Routes, PermissionFlagsBits as P } from 'discord.js';
+import { createKanban } from './kanban.mjs';
 import { taskStore } from './task-store.mjs';
 const snowflake=/^\d{17,20}$/;
 const statuses={todo:'📋 À faire',doing:'🔨 En cours',review:'👀 À vérifier',done:'✅ Terminé'};
@@ -45,7 +46,7 @@ export function boardPayload(store,guild,channel){
     fields:Object.entries(statuses).map(([status,name])=>({name:name+' · '+(counts[status]||0),value:store.list(guild,status).slice(0,5).map(t=>
       '**#'+t.id+'** '+clean(t.title.slice(0,35))).join('\n')||'Aucune tâche'})),
     footer:{text:'5 dernières tâches par colonne • Utilise les boutons pour parcourir la liste'}}],
-    components:[row(button('kr-task:create','＋ Créer une tâche',1),button('kr-task:refresh','Actualiser')),
+    components:[row(button('kr-task:create','＋ Créer une tâche',1),button('kr-task:refresh','Actualiser'),button('kr-task:web','Kanban web')),
       row(...Object.entries(statuses).map(([s,name])=>button('kr-task:list:'+s+':0',name))),...(recent.length?[openMenu(recent)]:[])]};
 }
 export function parseTaskForm(components){
@@ -111,7 +112,8 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
     })();},0);
     return Response.json({type:5,data:{flags:64}});
   };
-  return function route(i){
+  const kanban=createKanban({env,getApi,getStore,checkChannel,publish,locks,parseTaskForm});
+  function route(i){
     const custom=i.data?.custom_id||'';
     const command=i.type===2&&['tache','taches'].includes(i.data?.name);
     if(!command&&!custom.startsWith('kr-task:'))return null;
@@ -147,6 +149,7 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
     }
     return defer(i,async(api,s)=>{
       await checkChannel(api,i,board);
+      if((command&&i.data.name==='taches'&&name==='web')||(i.type===3&&custom==='kr-task:web'))return kanban.issue(i.member.user.id);
       const history=/^kr-task:(?:detail:)?history:(\d+)$/.exec(custom);
       if((i.type===3&&history)||(command&&name==='historique')){
         const number=history?Number(history[1]):options.find(o=>o.name==='numero')?.value;
@@ -202,6 +205,7 @@ export function createTaskRouter({env=process.env,store=taskStore,rest,log=conso
       await publish(api,s,i,board,task);
       return taskDetailPayload(s.get(i.guild_id,number),i.guild_id,board.channel);
     });
-  };
+  }
+  return Object.assign(route,{handleWeb:kanban.handle});
 }
 export const routeTask=createTaskRouter();

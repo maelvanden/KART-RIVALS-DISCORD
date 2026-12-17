@@ -17,6 +17,7 @@ export function createTaskStore(path = taskPath()) {
     install(guild,channel,role){db.prepare('INSERT INTO task_boards(guild,channel,role) VALUES(?,?,?)').run(guild,channel,role);},
     panel(guild,id){db.prepare('UPDATE task_boards SET panel=? WHERE guild=?').run(id,guild);},
     get,
+    all(guild){return db.prepare("SELECT * FROM tasks WHERE guild=? ORDER BY id DESC").all(guild);},
     list(guild,status,offset=0){return db.prepare('SELECT * FROM tasks WHERE guild=? AND status=? ORDER BY id DESC LIMIT 10 OFFSET ?').all(guild,status,offset);},
     counts(guild){return db.prepare('SELECT status,COUNT(*) AS total FROM tasks WHERE guild=? GROUP BY status').all(guild);},
     create(guild,actor,values,request){

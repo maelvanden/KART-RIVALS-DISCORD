@@ -1,4 +1,5 @@
 import { communityScheduler } from './community-runtime.mjs';
+import { routeTask } from './tasks.mjs';
 import { createServer } from 'node:http';
 import { registerCommands } from './commands.mjs';
 import { startWelcome } from './welcome.mjs';
@@ -7,6 +8,7 @@ import { handleInteraction } from './interactions.ts';
 const port = Number(process.env.PORT ?? 3000);
 createServer(async (incoming, outgoing) => {
   try {
+    if (incoming.url === '/kanban') { await routeTask.handleWeb(incoming,outgoing); return; }
     if (incoming.url === '/health' && incoming.method === 'GET') {
       outgoing.writeHead(200).end('OK');
       return;
